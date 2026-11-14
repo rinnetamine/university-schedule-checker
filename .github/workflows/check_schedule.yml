@@ -1,0 +1,42 @@
+name: Check Student Schedule
+
+on:
+  schedule:
+    # Runs once a day at 06:00 UTC (08:00 EET / 09:00 EEST)
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+jobs:
+  check-schedule:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore previous schedule state
+        uses: actions/cache@v4
+        with:
+          path: state.json
+          key: schedule-state-${{ github.run_id }}
+          restore-keys: |
+            schedule-state-
+
+      - name: Check schedule and notify Telegram
+        env:
+          PORTAL_BASE_URL: ${{ secrets.PORTAL_BASE_URL }}
+          PORTAL_USERNAME: ${{ secrets.PORTAL_USERNAME }}
+          PORTAL_PASSWORD: ${{ secrets.PORTAL_PASSWORD }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          STATE_FILE: state.json
+        run: python -m src.main
