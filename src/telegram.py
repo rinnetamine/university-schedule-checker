@@ -1,4 +1,4 @@
-"""Telegram Bot API client for sending group notifications."""
+"""Telegram Bot API client for sending and pinning group notifications."""
 
 from __future__ import annotations
 
@@ -38,15 +38,44 @@ def _split_message(text: str, limit: int = MAX_MESSAGE_LENGTH) -> list[str]:
     return chunks
 
 
+def pin_telegram_message(
+    bot_token: str,
+    chat_id: str,
+    message_id: int,
+    *,
+    disable_notification: bool = True,
+) -> None:
+    """Silently pin a message in a Telegram chat/group."""
+    url = f"https://api.telegram.org/bot{bot_token}/pinChatMessage"
+    response = requests.post(
+        url,
+        json={
+            "chat_id": chat_id,
+            "message_id": message_id,
+            "disable_notification": disable_notification,
+        },
+        timeout=15,
+    )
+    if not response.ok:
+        print(f"Warning: could not pin message {message_id}: {response.text}")
+        return
+    payload = response.json()
+    if not payload.get("ok"):
+        print(f"Warning: could not pin message {message_id}: {payload}")
+
+
 def send_telegram_message(
     bot_token: str,
     chat_id: str,
     text: str,
     *,
     disable_notification: bool = True,
+    pin: bool = True,
 ) -> None:
-    """Send an HTML-formatted message to a Telegram chat or group."""
+    """Send an HTML-formatted message to a Telegram chat or group and optionally pin it."""
     url = f"https://api.telegram.org/bot{bot_token}/sendMessage"
+    first_message_id: int | None = None
+
     for chunk in _split_message(text):
         response = requests.post(
             url,
@@ -63,3 +92,13 @@ def send_telegram_message(
         payload = response.json()
         if not payload.get("ok"):
             raise RuntimeError(f"Telegram API error: {payload}")
+        if first_message_id is None:
+            first_message_id = payload.get("result", {}).get("message_id")
+
+    if pin and first_message_id is not None:
+        pin_telegram_message(
+            bot_token,
+            chat_id,
+            first_message_id,
+            disable_notification=disable_notification,
+        )

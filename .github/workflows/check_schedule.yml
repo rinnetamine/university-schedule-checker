@@ -2,8 +2,8 @@ name: Check Student Schedule
 
 on:
   schedule:
-    # Runs once a day at 06:00 UTC (08:00 EET / 09:00 EEST)
-    - cron: "0 6 * * *"
+    # Runs once a day at 06:17 UTC (08:17 EET / 09:17 EEST; avoids :00 peak load)
+    - cron: "17 6 * * *"
   workflow_dispatch:
 
 jobs:
