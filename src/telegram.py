@@ -38,6 +38,29 @@ def _split_message(text: str, limit: int = MAX_MESSAGE_LENGTH) -> list[str]:
     return chunks
 
 
+def unpin_previous_bot_message(bot_token: str, chat_id: str) -> None:
+    """Unpin the chat's current pinned message if this bot sent it."""
+    base = f"https://api.telegram.org/bot{bot_token}"
+    try:
+        response = requests.post(f"{base}/getChat", json={"chat_id": chat_id}, timeout=15)
+        pinned = response.json().get("result", {}).get("pinned_message")
+    except (requests.RequestException, ValueError) as exc:
+        print(f"Warning: could not read pinned message: {exc}")
+        return
+    if not pinned:
+        return
+    # The bot's user id is the numeric prefix of its token; leave pins made by people alone.
+    if str(pinned.get("from", {}).get("id")) != bot_token.split(":", 1)[0]:
+        return
+    response = requests.post(
+        f"{base}/unpinChatMessage",
+        json={"chat_id": chat_id, "message_id": pinned["message_id"]},
+        timeout=15,
+    )
+    if not response.ok or not response.json().get("ok"):
+        print(f"Warning: could not unpin message {pinned['message_id']}: {response.text}")
+
+
 def pin_telegram_message(
     bot_token: str,
     chat_id: str,
@@ -96,6 +119,7 @@ def send_telegram_message(
             first_message_id = payload.get("result", {}).get("message_id")
 
     if pin and first_message_id is not None:
+        unpin_previous_bot_message(bot_token, chat_id)
         pin_telegram_message(
             bot_token,
             chat_id,
